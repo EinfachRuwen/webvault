@@ -17,7 +17,7 @@
 > Die Abschnitte unten beschreiben teils noch den Stand bei Vercel (18.11.2026); wo sie Vercel nennen, gilt jetzt das hier Gesagte.
 
 
-Stand: 22.11.2026 · gehört zu `datenschutz/index.html` (öffentlich unter `/datenschutz/`).
+Stand: 01.12.2026 · gehört zu `datenschutz/index.html` (öffentlich unter `/datenschutz/`).
 Diese Datei wird nicht ausgeliefert: Vercel veröffentlicht nur `dist/` (`vercel.json` → `outputDirectory`), zusätzlich steht `docs/` in `.vercelignore`.
 
 Grundlage war die zentrale Erklärung `https://fcrw.cc/privacy` → `https://focusonruwen.com/datenschutz/` (Stand 15.11.2026, Abschnitte 1–4, 11–13). Übernommen wurden Verantwortlicher, Geltungsbereich-Formulierung, Rechte, Hosting-Absatz und Kontakt; jede Aussage wurde gegen den Code dieses Repos (Branch `claude/webvault-cryptomator-web`, das Default-Branch; einen Branch `main` gibt es nicht) und die Live-Seite geprüft. Abweichungen stehen unten.
