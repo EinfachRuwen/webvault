@@ -209,6 +209,8 @@ table.files { width: 100%; border-collapse: collapse; }
 /* ---------- Rechtliches: Links und Datenschutzseite ---------- */
 .legal-links a, .legal a { color: var(--accent); text-underline-offset: 2px; }
 .legal-links a:hover, .legal a:hover { color: var(--accent-strong); }
+.design-switch { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.design-switch:hover { color: var(--accent-strong); }
 .status .legal-links { margin: 0; flex-basis: 100%; text-align: right; }
 .legal { max-width: 46rem; margin: 0 auto; padding: 2rem 1rem 3rem; overflow-wrap: break-word; }
 .legal-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.75rem; }

@@ -26,6 +26,9 @@ async function newPage(opts = {}) {
   page.on('pageerror', (e) => problems.push(e.message));
   await page.addInitScript(() => { delete window.showDirectoryPicker; delete window.showSaveFilePicker; });
   await page.goto('http://localhost:4174/');
+  // Diese Tests prüfen das klassische Design; das neue ist Standard (siehe tests/e2e/design.mjs).
+  await page.keyboard.press('Alt+Shift+KeyD');
+  await page.waitForSelector('html[data-design="alt"]');
   return { ctx, page, problems };
 }
 const unlock = async (page) => {

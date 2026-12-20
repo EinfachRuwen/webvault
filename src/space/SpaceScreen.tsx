@@ -9,7 +9,6 @@ import {
   hashDuplicates, largest, removeFromTree, sameSizeGroups, scanTree, wasted,
 } from './scan';
 import { useBackClose } from '../ui/useBackClose';
-import './space.css';
 
 type Tab = 'tree' | 'bigdirs' | 'largest' | 'duplicates' | 'empty';
 type Dupes = { phase: 'idle' } | { phase: 'running'; done: number; total: number; ac: AbortController } | { phase: 'done'; groups: FileRef[][] } | { phase: 'error'; message: string };

@@ -1,0 +1,216 @@
+/* Übersicht (Quick Look) wie die Fotos-App: Medien auf Schwarz, Bedienung als schwebende Glas-Kapseln,
+   Filmstreifen unten, eigene Videosteuerung. Immer dunkel – Fotos wirken auf Schwarz am besten. */
+.ql, .dv, .theme-dark {
+  color-scheme: dark;
+  --label: #ffffff; --label-2: rgb(235 235 245 / 0.68); --label-3: rgb(235 235 245 / 0.38); --label-4: rgb(235 235 245 / 0.2);
+  --bg: #000000; --bg-plain: #000000; --cell: #1c1c1e; --cell-2: #2c2c2e; --elevated: #1c1c1e;
+  --fill-1: rgb(120 120 128 / 0.36); --fill-2: rgb(120 120 128 / 0.32); --fill-3: rgb(118 118 128 / 0.24); --fill-4: rgb(118 118 128 / 0.18);
+  --separator: rgb(84 84 88 / 0.65); --separator-soft: rgb(84 84 88 / 0.36);
+  --accent: #0a84ff; --accent-fill: #0a74e0; --accent-text: #409cff; --accent-soft: rgb(10 132 255 / 0.22);
+  --red: #ff453a; --red-text: #ff6961; --green: #30d158; --yellow: #ffd60a; --heart: #ff375f;
+  --glass: rgb(40 40 44 / 0.5); --glass-thick: rgb(34 34 37 / 0.78); --glass-edge: rgb(255 255 255 / 0.16); --glass-line: rgb(255 255 255 / 0.1);
+  --menu-bg: rgb(40 40 44 / 0.78);
+  --doc-paper: #eeeef2; --doc-fold: #c9c9d0;
+}
+
+/* Fenster: am Handy bildschirmfüllend, am Computer ein großes dunkles Fenster */
+.sheet-cover .sheet-panel { inset: 0; background: var(--black); border-radius: 0; color: var(--label); }
+@media (min-width: 900px) and (pointer: fine) {
+  .sheet-cover.ql .sheet-panel { inset: 18px; border-radius: 22px; box-shadow: 0 30px 90px rgb(0 0 0 / 0.5), 0 0 0 0.5px rgb(255 255 255 / 0.12); }
+}
+.ql .sheet-scrim { background: rgb(0 0 0 / 0.6); }
+.ql-shell { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: rgb(0 0 0 / calc(1 - var(--ql-dismiss, 0))); }
+.ql.ql-doc-kind .ql-shell { background: var(--cell); }
+
+/* Leisten */
+.ql-bar { position: absolute; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 10px; pointer-events: none; transition: opacity var(--dur-2), transform var(--dur-2) var(--ease-out); }
+.ql-bar > * { pointer-events: auto; }
+.ql-top { top: 0; padding: calc(env(safe-area-inset-top) + 8px) max(12px, env(safe-area-inset-right)) 28px max(12px, env(safe-area-inset-left)); background: linear-gradient(rgb(0 0 0 / 0.5), transparent); }
+.ql-bottom { bottom: 0; flex-direction: column; gap: 10px; padding: 28px max(12px, env(safe-area-inset-right)) calc(max(10px, env(safe-area-inset-bottom)) + 2px) max(12px, env(safe-area-inset-left)); background: linear-gradient(transparent, rgb(0 0 0 / 0.55)); }
+.ql-immersive .ql-bar, .ql-immersive .ql-side { opacity: 0; pointer-events: none; }
+.ql-immersive .ql-top { transform: translateY(-10px); }
+.ql-immersive .ql-bottom { transform: translateY(10px); }
+.ql-immersive .ql-bar > * { pointer-events: none; }
+.ql-doc-kind .ql-top, .ql-doc-kind .ql-bottom { background: none; }
+.ql-doc-kind .ql-stage { padding-top: calc(env(safe-area-inset-top) + 64px); padding-bottom: calc(env(safe-area-inset-bottom) + 76px); }
+
+.ql-title { flex: 1; min-width: 0; display: grid; justify-items: center; text-align: center; text-shadow: 0 1px 6px rgb(0 0 0 / 0.35); }
+.ql-title strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--t-headline); letter-spacing: var(--tr-headline); }
+.ql-title small { color: var(--label-2); font: var(--t-footnote); font-variant-numeric: tabular-nums; }
+.ql-tools { display: flex; gap: 8px; flex: none; }
+.ql-group, .ql-close, .ql-pod {
+  display: flex; align-items: center; border-radius: var(--r-pill);
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong);
+  box-shadow: inset 0 0.5px 0 var(--glass-edge), inset 0 -0.5px 0 rgb(0 0 0 / 0.06), 0 0 0 0.5px var(--glass-line), 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.ql-btn {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-pill); color: var(--label); font-size: 21px; flex: none;
+  transition: transform var(--dur-1) var(--ease-out), color var(--dur-1), background-color var(--dur-1);
+}
+.ql-btn:active:not(:disabled) { transform: scale(0.88); transition-duration: 0s; }
+.ql-btn:disabled { opacity: 0.3; }
+.ql-btn.on { color: var(--accent); }
+.ql-fav.on { color: var(--heart); }
+.ql-fav.on svg { animation: heart-pop 0.38s var(--ease-out); }
+@keyframes heart-pop { 0% { transform: scale(0.82); } 55% { transform: scale(1.06); } }
+.ql-close { width: 44px; height: 44px; }
+.ql-desk { display: none; }
+@media not ((min-width: 900px) and (pointer: fine)) {
+  .ql-tools { visibility: hidden; }
+  /* Titel exakt mittig wie in iOS, unabhängig von den Knöpfen links/rechts */
+  .ql-title { position: absolute; left: 64px; right: 64px; top: calc(env(safe-area-inset-top) + 8px); min-height: 44px; align-content: center; pointer-events: none; }
+}
+/* Aktionsleiste wie Fotos (iOS 26): runder Glasknopf links, Kapsel in der Mitte, runder Glasknopf rechts */
+.ql-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 420px; }
+.ql-pod { padding: 0 4px; gap: 2px; min-height: 48px; }
+.ql-pod-round { padding: 2px; }
+.ql-pod:empty { visibility: hidden; }
+.ql-strip {
+  display: flex; gap: 2px; max-width: min(100%, 720px); overflow-x: auto; scrollbar-width: none; padding: 2px 0;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  scroll-padding: 0 50%;
+}
+.ql-strip::-webkit-scrollbar { display: none; }
+.ql-strip-item { flex: none; width: 28px; height: 40px; border-radius: 2px; overflow: hidden; opacity: 1; transition: width var(--dur-2) var(--ease-out), opacity var(--dur-1), margin var(--dur-2) var(--ease-out); display: grid; place-items: center; background: var(--fill-3); }
+.ql-strip-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ql-strip-item .fm-glyph { width: 70%; height: auto; }
+.ql-strip-item.on { width: 60px; margin: 0 4px; border-radius: 3px; }
+.ql-slideshow-pill {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 8px); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--r-pill); color: var(--label); font: 600 14px/18px var(--font);
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: 0 0 0 0.5px var(--glass-line);
+  opacity: 0.0; transition: opacity var(--dur-2);
+}
+.ql-shell:hover .ql-slideshow-pill, .ql-slideshow-pill:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .ql-slideshow-pill { opacity: 0.85; } }
+
+/* Bühne */
+.ql-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ql-kind-text, .ql-kind-pdf { touch-action: pan-y; user-select: text; -webkit-user-select: text; }
+.ql-track { position: absolute; inset: 0; will-change: transform; }
+.ql-slide { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.ql-slide > * { grid-area: 1 / 1; }
+.ql-prev { transform: translateX(calc(-100% - 24px)); }
+.ql-next { transform: translateX(calc(100% + 24px)); }
+.ql-media { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; display: block; }
+.ql-full { opacity: 0; transition: opacity 0.25s ease; }
+.ql-full.in { opacity: 1; }
+.ql-placeholder.blur { filter: blur(14px) saturate(1.2); transform: scale(1.02); }
+.ql-ghost { position: fixed; z-index: 10; margin: 0; object-fit: cover; pointer-events: none; transform-origin: center; will-change: transform, clip-path; }
+.ql-zoom { width: 100%; height: 100%; transform-origin: center; will-change: transform; display: grid; place-items: center; }
+.ql-glyph { display: grid; place-items: center; }
+.ql-glyph.dim { opacity: 0.5; }
+.ql-loading { position: relative; z-index: 2; display: grid; justify-items: center; gap: 10px; padding: 14px 18px; border-radius: 18px; color: var(--label-2); font: var(--t-footnote);
+  background: rgb(0 0 0 / 0.35); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.ql-loading svg { width: 38px; height: 38px; }
+.ql-loading .ring-track { stroke: rgb(255 255 255 / 0.18); }
+.ql-loading .ring-bar { stroke: var(--white); }
+.ql-loading .ring.spin { animation: ql-spin 0.9s linear infinite; }
+@keyframes ql-spin { to { transform: rotate(270deg); } }
+.ql-side {
+  position: absolute; top: 50%; z-index: 2; display: none; place-items: center; width: 40px; height: 40px; margin-top: -20px; border-radius: 50%; color: var(--label); font-size: 18px;
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: 0 0 0 0.5px var(--glass-line); opacity: 0; transition: opacity var(--dur-2);
+}
+.ql-side-prev { left: 16px; } .ql-side-next { right: 16px; }
+.ql-stage:hover .ql-side { opacity: 1; }
+.ql-note { color: var(--label-2); }
+.ql-note .ql-glyph { margin-bottom: 4px; }
+.ql-text { width: 100%; height: 100%; overflow: auto; padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
+.ql-text pre { margin: 0 auto; max-width: 52rem; white-space: pre-wrap; word-break: break-word; font: 13px/1.55 var(--mono); color: var(--label); }
+.ql iframe { width: 100%; height: 100%; border: 0; background: var(--white); }
+.ql-audio { display: grid; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
+.ql-audio strong { font: var(--t-headline); overflow-wrap: anywhere; }
+.ql-audio audio { width: min(22rem, 80vw); }
+
+/* Infos: Blatt von unten (Handy) bzw. Seitenleiste (Computer) */
+.ql-info {
+  position: absolute; z-index: 5; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); max-height: 62%; overflow: auto; padding: 14px 16px 16px;
+  border-radius: 24px; background: var(--glass-thick); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong);
+  box-shadow: 0 0 0 0.5px var(--glass-line), 0 18px 50px rgb(0 0 0 / 0.5); animation: info-up var(--dur-3) var(--ease-out) both;
+}
+@keyframes info-up { from { transform: translateY(30px); opacity: 0; } }
+.ql-info-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 0.5px solid var(--separator); }
+.ql-info-head > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ql-info-head strong { font: var(--t-headline); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ql-info-head small { color: var(--label-2); font: var(--t-footnote); }
+.ql-info-head .fm-thumb-row, .ql-info-head .fm-glyph-row { width: 44px !important; height: 44px !important; border-radius: 8px; flex: none; }
+.ql-info-close { width: 32px; height: 32px; font-size: 15px; background: var(--fill-3); }
+.ql-info dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 16px; margin: 14px 0 16px; font: var(--t-subhead); }
+.ql-info dt { color: var(--label-2); }
+.ql-info dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.ql-info-dl { width: 100%; }
+
+/* Computer */
+@media (min-width: 900px) and (pointer: fine) {
+  .ql-desk { display: flex; }
+  .ql-mob { display: none; }
+  .ql-actions:not(:has(.ql-btn:not(.ql-mob))), .ql-pod:not(:has(.ql-btn:not(.ql-mob))) { display: none; }
+  .ql-actions { justify-content: center; width: auto; }
+  .ql-side { display: grid; }
+  .ql-top { padding: 14px 16px 32px; }
+  .ql-btn { width: 36px; height: 36px; font-size: 17px; }
+  .ql-close { width: 36px; height: 36px; }
+  .ql-title strong { font: 600 14px/18px var(--font); }
+  .ql-title small { font: 400 12px/15px var(--font); }
+  .ql-bottom { padding: 32px 16px 16px; }
+  .ql-info { left: auto; right: 16px; top: 72px; bottom: 16px; width: 320px; max-height: none; border-radius: 18px; animation-name: info-left; }
+  @keyframes info-left { from { transform: translateX(20px); opacity: 0; } }
+  .ql-info dl { font: 400 12px/16px var(--font); }
+  .ql-info-head strong { font: 600 13px/16px var(--font); }
+  .ql-with-info .ql-stage { margin-right: 336px; }
+}
+
+/* ---------------------------------------------------------------- Videosteuerung */
+.vp { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.vp > * { grid-area: 1 / 1; }
+.vp-video { pointer-events: auto; }
+.vp-wait { z-index: 2; pointer-events: none; color: var(--white); }
+.vp-wait .spinner { color: var(--white); }
+.vp-big {
+  z-index: 2; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; color: var(--white); font-size: 32px; padding-left: 5px;
+  background: rgb(40 40 44 / 0.42); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.25), 0 8px 30px rgb(0 0 0 / 0.35);
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.vp-big:active { transform: scale(0.9); }
+.vp-bar {
+  z-index: 3; align-self: end; display: flex; align-items: center; gap: 2px; width: min(calc(100% - 24px), 680px); height: 48px; padding: 0 8px; margin-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 120px);
+  border-radius: var(--r-pill); color: var(--white);
+  background: rgb(40 40 44 / 0.5); -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.2), 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 8px 28px rgb(0 0 0 / 0.3);
+  opacity: 0; transform: translateY(8px); transition: opacity var(--dur-2), transform var(--dur-2) var(--ease-out); pointer-events: none;
+}
+.vp-shown .vp-bar { opacity: 1; transform: none; pointer-events: auto; }
+.ql-immersive .vp-bar { opacity: 0; pointer-events: none; }
+.vp-btn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 19px; flex: none; color: inherit; transition: transform var(--dur-1) var(--ease-out); }
+.vp-btn:active { transform: scale(0.86); }
+.vp-skip { font-size: 22px; }
+.vp-time { font: 600 12px/14px var(--font); min-width: 38px; text-align: center; flex: none; opacity: 0.9; }
+.vp-track { position: relative; flex: 1; height: 38px; display: flex; align-items: center; touch-action: none; cursor: default; outline: none; }
+.vp-rail { position: relative; width: 100%; height: 5px; border-radius: 3px; background: rgb(255 255 255 / 0.22); overflow: hidden; transition: height var(--dur-1) var(--ease-out); }
+.vp-buf { position: absolute; inset: 0 auto 0 0; background: rgb(255 255 255 / 0.25); }
+.vp-fill { position: absolute; inset: 0 auto 0 0; background: var(--white); }
+.vp-knob { position: absolute; top: 50%; width: 0; height: 0; border-radius: 50%; background: var(--white); transform: translate(-50%, -50%); transition: width var(--dur-1), height var(--dur-1); box-shadow: 0 1px 6px rgb(0 0 0 / 0.4); }
+.vp-scrubbing .vp-rail, .vp-track:hover .vp-rail, .vp-track:focus-visible .vp-rail { height: 9px; border-radius: 5px; }
+.vp-scrubbing .vp-knob { width: 14px; height: 14px; }
+@media (max-width: 520px) { .vp-skip, .vp-rest, .vp-desk { display: none; } .vp-bar { height: 44px; } }
+@media (min-width: 900px) and (pointer: fine) { .vp-bar { margin-bottom: 130px; } }
+.ql-immersive .vp-bar { margin-bottom: 0; }
+
+/* Hell (Handy): wie Fotos/Quick Look in iOS – weiße Bühne mit Glas-Bedienung; Tippen blendet aus und wechselt auf Schwarz */
+@media (prefers-color-scheme: light) and (not ((min-width: 900px) and (pointer: fine))) {
+  .ql.ql-media-kind:not(.ql-immersive) {
+    color-scheme: light;
+    --label: #000000; --label-2: rgb(60 60 67 / 0.74); --label-3: rgb(60 60 67 / 0.46); --label-4: rgb(60 60 67 / 0.22);
+    --cell: #ffffff; --cell-2: #f2f2f7; --elevated: #ffffff;
+    --fill-1: rgb(120 120 128 / 0.2); --fill-2: rgb(120 120 128 / 0.16); --fill-3: rgb(118 118 128 / 0.12); --fill-4: rgb(116 116 128 / 0.08);
+    --separator: rgb(60 60 67 / 0.26); --separator-soft: rgb(60 60 67 / 0.12);
+    --accent: #007aff; --accent-text: #0062ce; --red: #ff3b30; --red-text: #d70015; --heart: #ff2d55;
+    --glass: rgb(255 255 255 / 0.72); --glass-thick: rgb(255 255 255 / 0.88); --glass-edge: rgb(255 255 255 / 0.9); --glass-line: rgb(0 0 0 / 0.07);
+  }
+  .sheet-cover.ql.ql-media-kind .sheet-panel { background: transparent; }
+  .ql.ql-media-kind .ql-shell { background: rgb(255 255 255 / calc(1 - var(--ql-dismiss, 0))); transition: background-color var(--dur-3) var(--ease-out); }
+  .ql.ql-media-kind.ql-immersive .ql-shell { background: rgb(0 0 0 / calc(1 - var(--ql-dismiss, 0))); }
+  .ql.ql-media-kind:not(.ql-immersive) .ql-top, .ql.ql-media-kind:not(.ql-immersive) .ql-bottom { background: none; }
+  .ql.ql-media-kind:not(.ql-immersive) .ql-title { text-shadow: none; }
+  .ql.ql-media-kind:not(.ql-immersive) .ql-pod, .ql.ql-media-kind:not(.ql-immersive) .ql-close { box-shadow: inset 0 0.5px 0 var(--glass-edge), 0 0 0 0.5px var(--glass-line), 0 6px 18px rgb(0 0 0 / 0.1); }
+}

@@ -2,9 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { isStaged } from './storage/staged';
 import type { VaultStorage } from './storage/types';
 import type { Vault } from './vault/vault';
-import { BrowserScreen } from './ui/BrowserScreen';
-import { StartScreen } from './ui/StartScreen';
-import { UnlockScreen } from './ui/UnlockScreen';
+import { BrowserScreen as AltBrowserScreen } from './ui/BrowserScreen';
+import { StartScreen as AltStartScreen } from './ui/StartScreen';
+import { UnlockScreen as AltUnlockScreen } from './ui/UnlockScreen';
+import { BrowserScreen as NeuBrowserScreen } from './neu/BrowserScreen';
+import { StartScreen as NeuStartScreen } from './neu/StartScreen';
+import { UnlockScreen as NeuUnlockScreen } from './neu/UnlockScreen';
+import { ACTIVITY_EVENT } from './neu/useBackClose';
+import { useDesign } from './design';
 
 type Phase = { name: 'start' } | { name: 'unlock'; storage: VaultStorage } | { name: 'open'; vault: Vault };
 
@@ -14,6 +19,12 @@ const IDLE_LOCK_MS = 15 * 60 * 1000;
 export function App() {
   const [phase, setPhase] = useState<Phase>({ name: 'start' });
   const [lockedByIdle, setLockedByIdle] = useState(false);
+  // Neues oder klassisches Design – umschaltbar ohne Neuladen; der Zustand (Tresor, Phase) bleibt erhalten.
+  const [design] = useDesign();
+  const neu = design === 'neu';
+  const StartScreen = neu ? NeuStartScreen : AltStartScreen;
+  const UnlockScreen = neu ? NeuUnlockScreen : AltUnlockScreen;
+  const BrowserScreen = neu ? NeuBrowserScreen : AltBrowserScreen;
 
   const lock = useCallback((idle = false) => {
     setLockedByIdle(idle);
@@ -34,7 +45,8 @@ export function App() {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => lock(true), IDLE_LOCK_MS);
     };
-    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    // ACTIVITY_EVENT: z. B. ein laufendes Video im neuen Design zählt als Aktivität
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', ACTIVITY_EVENT] as const;
     events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
     return () => {
       window.clearTimeout(timer);

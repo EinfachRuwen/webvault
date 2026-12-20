@@ -21,6 +21,21 @@ Komplett clientseitig: kein Backend, kein Upload, kein Konto. Als statische Seit
   Kopien übernehmen das Chiffrat unverändert, Verschieben schreibt erst neu und löscht dann – bei einem Fehler bleibt das Original.
 - Automatische **Sperre** nach 15 Minuten Inaktivität
 
+## Design
+
+Standard ist das **neue Design** im Stil von iOS 26 / macOS: Dateien-App am Handy (Large Titles, Glas-Tab-Leiste, Suchfeld und Filter-Chips,
+Wischen zum Löschen, Ziehen zum Aktualisieren), Finder am Computer (Seitenleiste, Symbole/Liste/Spalten/Galerie, Gummiband-Auswahl),
+Quick Look wie in Fotos (Zoom, Blättern, Filmstreifen, Diashow) mit echten Vorschaubildern, Blätter mit Federn. Es kann nichts, was das
+klassische Design nicht auch kann – nur schöner.
+
+Das **klassische Design** bleibt vollständig erhalten. Umschalten jederzeit und ohne Neuladen (ein geöffneter Tresor bleibt offen):
+
+- Tastenkürzel **⌥⇧D** (Windows/Linux: Alt+Umschalt+D)
+- Neues Design: Einstellungen → „Neues Design“ bzw. „Klassisches Design“ unten auf Start-, Entsperr- und Dateiansicht
+- Klassisches Design: „Neues Design“ neben Impressum/Datenschutz
+
+Die Wahl gilt nur für den Tab und wird nicht gespeichert (WebVault nutzt keinen Browser-Speicher); nach dem Neuladen ist wieder das neue Design aktiv.
+
 ## Datenschutz & Sicherheit
 
 - Passwort, Schlüssel und Klartext verlassen den Tab nie. Die ausgelieferte **Content-Security-Policy** (`vercel.json`) enthält
@@ -88,7 +103,10 @@ npm run e2e          # Browser-Tests (benötigt: npx playwright install chromium
   auch für einen Tresor, der von der Browser-Oberfläche selbst geschrieben wurde.
 - `tests/zipRead.test.ts` – ZIP-Leser inkl. ZIP64, gegen echte Info-ZIP-Archive eines Tresors (Deflate, `-fz`, gespeichert)
 - `tests/staged.test.ts` – Änderungspaket-Modus: schreibgeschützter Tresor + Überlagerung → Export → Einspielen → erneut lesen
-- `tests/e2e/` – Chromium-Tests gegen den Produktions-Build, ausgeliefert mit den CSP-Headern aus `vercel.json`
+- `tests/design.test.ts` – Design-Umschalter (Standard, Umschalten, nichts gespeichert)
+- `tests/e2e/` – Chromium-Tests gegen den Produktions-Build, ausgeliefert mit den CSP-Headern aus `vercel.json`:
+  `ui.mjs` und `fallback.mjs` prüfen das klassische Design, `design.mjs` das neue Design und den Umschalter
+  (`SHOTS=<ordner> node tests/e2e/design.mjs` erzeugt Screenshots Handy/Desktop, hell/dunkel)
 
 ## Deployment auf Vercel
 
@@ -105,7 +123,9 @@ Alternativ per CLI: `npx vercel --prod`.
 src/crypto/    Cryptomator-Kryptografie (SIV, Masterkey, Namen, Dateiinhalt) – keine UI-Abhängigkeit
 src/storage/   Ordnerzugriff: File System Access API (lesen/schreiben), FileList und ZIP (nur lesen), StagedStorage (Überlagerung für Änderungspakete)
 src/vault/     Vault: entsperren, auflisten, lesen, hochladen, anlegen, umbenennen, löschen, indexieren
-src/ui/        React-Oberfläche
+src/ui/        React-Oberfläche, klassisches Design (dazu src/space/SpaceScreen.tsx)
+src/neu/       React-Oberfläche, neues Design (Designsystem, Finder-/Dateien-Ansicht, Quick Look, Blätter, Federn)
+src/design.ts  Umschalter zwischen beiden Designs (Stylesheets per CSSOM, Tastenkürzel)
 datenschutz/   Datenschutzerklärung (statische Seite, zweiter Vite-Einstieg)
 docs/          interne Dokumentation (wird nicht ausgeliefert)
 tests/         Unit-, Interop- und Browser-Tests; fixtures/ = von der Referenzimplementierung erzeugte Tresore

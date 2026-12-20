@@ -43,6 +43,9 @@ await page.addInitScript(() => {
   };
 });
 await page.goto('http://localhost:4173/');
+// Diese Tests prüfen das klassische Design; das neue ist Standard (siehe tests/e2e/design.mjs).
+await page.keyboard.press('Alt+Shift+KeyD');
+await page.waitForSelector('html[data-design="alt"]');
 await page.evaluate(async (files) => {
   const root = await navigator.storage.getDirectory();
   const v = await root.getDirectoryHandle('vault', { create: true });
