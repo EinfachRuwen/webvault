@@ -4,6 +4,13 @@ import { CloseIcon } from './icons';
 
 const KIND_LABEL = { upload: 'Hochladen', download: 'Herunterladen', delete: 'Löschen', rename: 'Umbenennen', move: 'Verschieben', copy: 'Kopieren' } as const;
 
+/** Nur Up- und Downloads zählen Bytes; Löschen, Verschieben usw. zählen Einträge. */
+function amount(t: Transfer): string {
+  if (!t.total) return '';
+  const inBytes = t.kind === 'upload' || t.kind === 'download';
+  return inBytes ? ` · ${formatBytes(t.done)} von ${formatBytes(t.total)}` : ` · ${t.done} von ${t.total}`;
+}
+
 export function TransferPanel({
   transfers,
   onCancel,
@@ -39,7 +46,7 @@ export function TransferPanel({
                 <progress value={t.total ? t.done : undefined} max={t.total} />
                 <small>
                   {KIND_LABEL[t.kind]}
-                  {t.total ? ` · ${formatBytes(t.done)} von ${formatBytes(t.total)}` : ''}
+                  {amount(t)}
                 </small>
               </>
             )}
