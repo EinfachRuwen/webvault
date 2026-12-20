@@ -5,7 +5,7 @@ export const programmaticBack = { pending: 0 };
 
 /**
  * Zurück-Geste (Android-Zurück, iOS-Randwischen, Browser-Zurück) schließt die oberste Ansicht statt die Seite zu verlassen –
- * sonst wäre der entsperrte Tresor weg. `onBack` darf `true` zurückgeben, um offen zu bleiben (z. B. Feed → Menü).
+ * sonst wäre der entsperrte Tresor weg. `onBack` darf `true` zurückgeben, um offen zu bleiben (z. B. ein Untermenü).
  */
 export function useBackClose(onBack: () => boolean | void): void {
   const ref = useRef(onBack);

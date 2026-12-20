@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Crumb } from './vault/vault';
 import { isStaged } from './storage/staged';
 import type { VaultStorage } from './storage/types';
 import type { Vault } from './vault/vault';
@@ -25,9 +26,13 @@ export function App() {
   const StartScreen = neu ? NeuStartScreen : AltStartScreen;
   const UnlockScreen = neu ? NeuUnlockScreen : AltUnlockScreen;
   const BrowserScreen = neu ? NeuBrowserScreen : AltBrowserScreen;
+  // Zuletzt geöffneter Ordner (nur im Arbeitsspeicher), damit das Umschalten im selben Ordner bleibt
+  const lastTrail = useRef<Crumb[]>([]);
+  const rememberTrail = useCallback((t: Crumb[]) => { lastTrail.current = t; }, []);
 
   const lock = useCallback((idle = false) => {
     setLockedByIdle(idle);
+    lastTrail.current = [];
     // Das Vault-Objekt (und damit alle Schlüssel) wird freigegeben. Gesammelte, nicht exportierte Änderungen
     // sind reines Chiffrat und bleiben erhalten: Es geht zurück zum Entsperren statt zur Startseite.
     setPhase((prev) => {
@@ -70,6 +75,6 @@ export function App() {
         </>
       );
     case 'open':
-      return <BrowserScreen vault={phase.vault} onLock={() => lock(false)} />;
+      return <BrowserScreen key={design} vault={phase.vault} onLock={() => lock(false)} startTrail={lastTrail.current} onTrail={rememberTrail} />;
   }
 }

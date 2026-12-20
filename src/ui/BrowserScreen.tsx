@@ -51,7 +51,8 @@ function EntryIcon({ entry }: { entry: VaultEntry }) {
   }
 }
 
-export function BrowserScreen({ vault, onLock }: { vault: Vault; onLock: () => void }) {
+/** `startTrail`/`onTrail`: geöffneter Ordner, damit ein Wechsel des Designs im selben Ordner weitergeht. */
+export function BrowserScreen({ vault, onLock, startTrail = [], onTrail }: { vault: Vault; onLock: () => void; startTrail?: Crumb[]; onTrail?: (t: Crumb[]) => void }) {
   const writable = vault.writable;
   /** Änderungspaket-Modus: Tresor ist nur lesbar, Neues wird gesammelt und exportiert. */
   const staged = isStaged(vault.storage) ? vault.storage : null;
@@ -59,7 +60,8 @@ export function BrowserScreen({ vault, onLock }: { vault: Vault; onLock: () => v
   const { transfers, run, cancel, dismiss, clearFinished } = useTransfers();
 
   // Navigation
-  const [trail, setTrail] = useState<Crumb[]>([]);
+  const [trail, setTrail] = useState<Crumb[]>(startTrail);
+  useEffect(() => onTrail?.(trail), [trail, onTrail]);
   const dirId = trail.length > 0 ? trail[trail.length - 1].dirId : vault.rootDirId;
   const [listing, setListing] = useState<DirListing | null>(null);
   const [loading, setLoading] = useState(true);

@@ -166,7 +166,7 @@ export function DocGlyph({ ext, kind, className }: { ext: string; kind: string; 
 }
 
 /**
- * Das Tresor-Rad: Erkennungszeichen von Tresorfeed (App-Symbol, Entsperren). Ein Zahlenschloss-Rad mit Skala;
+ * Das Tresor-Rad: Erkennungszeichen von WebVault (App-Symbol, Entsperren). Ein Zahlenschloss-Rad mit Skala;
  * `turn` dreht das Rad (0…1), `open` lässt den Riegel aufspringen.
  */
 export function VaultDial({ className, turn = 0, open = false }: { className?: string; turn?: number; open?: boolean }) {

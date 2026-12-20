@@ -26,7 +26,7 @@ export interface ViewProps {
   onPath: (t: Crumb[]) => void;
   /** Vorangestellter Inhalt im Scrollbereich (z. B. großer Titel am Handy) */
   children?: ReactNode;
-  /** Name samt Markierungen (Favorit, Tags) oder Eingabefeld beim Umbenennen */
+  /** Name oder Eingabefeld beim Umbenennen */
   nameOf?: (row: ViewRow) => ReactNode;
   /** Handy, Listendarstellung: Wischaktionen */
   swipe?: SwipeActions;

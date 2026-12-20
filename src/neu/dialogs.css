@@ -1,6 +1,6 @@
 /*
  * Dialoge im Stil der Einstellungen-App: gruppierte Listen, Hairlines, Formularzeilen,
- * Ordnerauswahl wie „Dateien“, Fernzugriff, S3-Verbindung und Änderungspaket.
+ * Ordnerauswahl wie „Dateien“ und Änderungspaket.
  * Nur Tokens aus styles.css – keine Literal-Farben (Ausnahme: QR-Code, der muss schwarz auf weiß sein).
  */
 

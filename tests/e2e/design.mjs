@@ -78,12 +78,34 @@ async function unlockNew(page) {
   await page.keyboard.press('Escape');
   await page.locator('.ql-current').waitFor({ state: 'detached' });
 
+  console.log('Dateimanager im neuen Design');
+  await page.keyboard.press('Control+Shift+KeyN');
+  await page.getByLabel('Name des Ordners').fill('Neu im Design');
+  await page.getByRole('button', { name: 'Anlegen' }).click();
+  await page.locator('.fm-item[aria-label="Neu im Design"]').waitFor();
+  check(true, 'Neuer Ordner (Strg/⌘⇧N) wird angelegt');
+  await page.locator('.fm-item[aria-label="Neu im Design"]').click();
+  await page.keyboard.press('Delete');
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await page.locator('.fm-item[aria-label="Neu im Design"]').waitFor({ state: 'detached' });
+  check(true, 'Löschen mit Bestätigung');
+  await page.getByLabel('Suche').fill('deep');
+  await page.getByRole('radio', { name: 'ganzer Tresor' }).click();
+  await page.locator('.fm-item', { hasText: 'deep' }).first().waitFor();
+  check(true, 'Suche im ganzen Tresor findet Ordner in docs/nested');
+  await page.getByLabel('Suche').fill('');
+  await page.locator('.fm-item[aria-label="hello.txt"]').waitFor();
+
   console.log('Umschalten per Tastenkürzel, Knopf und Einstellungen');
+  await page.locator('.fm-item[aria-label="docs"]').dblclick();
+  await page.locator('.fm-item[aria-label="nested"]').waitFor();
   await page.keyboard.press('Alt+Shift+KeyD');
   await page.waitForSelector('html[data-design="alt"]');
-  await page.locator('.files tbody .name-text', { hasText: 'hello.txt' }).waitFor();
-  check(true, '⌥⇧D wechselt sofort zum klassischen Design – Tresor bleibt entsperrt');
+  await page.locator('.files tbody .name-text', { hasText: 'nested' }).waitFor();
+  check(true, '⌥⇧D wechselt sofort zum klassischen Design – Tresor bleibt entsperrt, im selben Ordner');
   check(await page.evaluate(() => performance.getEntriesByType('navigation').length === 1 && !document.querySelector('.fm')), 'ohne Neuladen, neue Ansicht ist weg');
+  await page.locator('.crumb', { hasText: 'Tresor' }).first().click();
+  await page.locator('.files tbody .name-text', { hasText: 'hello.txt' }).waitFor();
   await page.getByRole('button', { name: 'Neues Design' }).click();
   await page.locator('.fm-item[aria-label="hello.txt"]').waitFor();
   check((await design(page)) === 'neu', 'Knopf „Neues Design“ im klassischen Design schaltet zurück');

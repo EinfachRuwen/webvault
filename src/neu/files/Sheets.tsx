@@ -14,6 +14,7 @@ import type { ThumbStore } from '../thumbs';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = isMac ? '⌘' : 'Strg ';
+const finePointer = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 
 export function Toggle({ label, sub, checked, disabled, onChange }: { label: string; sub?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -55,7 +56,7 @@ export function SettingsSheet({ vault, showHidden, onShowHidden, onSpace, onShor
         <section className="group">
           <h3 className="group-head">Darstellung</h3>
           <ul className="list">
-            <li><Toggle label="Neues Design" sub={`Aus = klassische Ansicht. Umschalten auch mit ${DESIGN_SHORTCUT}.`} checked={design === 'neu'} onChange={(on) => setDesign(on ? 'neu' : 'alt')} /></li>
+            <li><Toggle label="Neues Design" sub={finePointer ? `Aus = klassische Ansicht. Umschalten auch mit ${DESIGN_SHORTCUT}.` : 'Aus = klassische Ansicht.'} checked={design === 'neu'} onChange={(on) => setDesign(on ? 'neu' : 'alt')} /></li>
           </ul>
         </section>
 

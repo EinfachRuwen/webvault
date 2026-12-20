@@ -38,7 +38,7 @@
 .fm-side-count { color: var(--label-3); font: 400 11px/14px var(--font); font-variant-numeric: tabular-nums; }
 .fm-side-foot { margin-top: auto; padding: 14px 10px 2px; display: grid; gap: 6px; }
 .fm-side-foot small { font: 400 10.5px/13px var(--font); color: var(--label-3); }
-.fm-legal { justify-content: flex-start; flex-wrap: wrap; font: 400 11px/14px var(--font); gap: 4px 10px; }
+.fm-side-foot .fm-legal { justify-content: flex-start; flex-wrap: wrap; font: 400 11px/14px var(--font); gap: 4px 10px; }
 
 /* ================================================================ Werkzeugleiste (macOS Tahoe) */
 .fm-toolbar {

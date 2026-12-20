@@ -103,7 +103,8 @@ function matchesSize(e: VaultEntry, f: SizeFilter) {
   return f === '10m' ? s > 10 * 2 ** 20 : f === '100m' ? s > 100 * 2 ** 20 : s > 2 ** 30;
 }
 
-export function BrowserScreen({ vault, onLock }: { vault: Vault; onLock: () => void }) {
+/** `startTrail`/`onTrail`: geöffneter Ordner, damit ein Wechsel des Designs im selben Ordner weitergeht. */
+export function BrowserScreen({ vault, onLock, startTrail = [], onTrail }: { vault: Vault; onLock: () => void; startTrail?: Crumb[]; onTrail?: (t: Crumb[]) => void }) {
   const writable = vault.writable;
   /** Änderungspaket-Modus: Tresor ist nur lesbar, Neues wird gesammelt und exportiert. */
   const staged = isStaged(vault.storage) ? vault.storage : null;
@@ -113,7 +114,8 @@ export function BrowserScreen({ vault, onLock }: { vault: Vault; onLock: () => v
 
   // Navigation
   const [place, setPlaceRaw] = useState<Place>({ kind: 'folder' });
-  const [trail, setTrailRaw] = useState<Crumb[]>([]);
+  const [trail, setTrailRaw] = useState<Crumb[]>(startTrail);
+  useEffect(() => onTrail?.(trail), [trail, onTrail]);
   // Verlauf für Zurück/Vor (wie im Finder: ⌘[ und ⌘])
   const [hist, setHist] = useState<{ back: { t: Crumb[]; p: Place }[]; fwd: { t: Crumb[]; p: Place }[] }>({ back: [], fwd: [] });
   const trailRef = useRef(trail);
@@ -157,7 +159,7 @@ export function BrowserScreen({ vault, onLock }: { vault: Vault; onLock: () => v
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState<{ text: string; kind?: 'error' | 'ok' }>();
   const [dragging, setDragging] = useState(false);
-  /** Punkt-Dateien (.DS_Store, ._Fotos, .webvault …) sind standardmäßig ausgeblendet. */
+  /** Punkt-Dateien (.DS_Store, ._Fotos …) sind standardmäßig ausgeblendet. */
   const [showHidden, setShowHidden] = useState(false);
   /** Zwischenablage für Ausschneiden/Kopieren/Einfügen */
   const [clip, setClip] = useState<{ mode: 'move' | 'copy'; entries: VaultEntry[] } | null>(null);
