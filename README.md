@@ -1,4 +1,12 @@
-# WebVault
+<p align="center">
+  <img src="public/favicon.svg" alt="WebVault-Logo: ein Schild mit Häkchen" width="104" height="104">
+</p>
+
+<h1 align="center">WebVault</h1>
+
+<p align="center">
+  <a href="https://vault.deploy.by0.link"><b>▶ WebVault öffnen</b></a>
+</p>
 
 **Cryptomator-Tresore im Browser** – öffnen, durchsuchen, ansehen, herunterladen und neue Dateien verschlüsselt hinzufügen.
 Komplett clientseitig: kein Backend, kein Upload, kein Konto. Als statische Seite auf Vercel hostbar.
