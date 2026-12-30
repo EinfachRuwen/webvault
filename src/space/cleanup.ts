@@ -299,7 +299,8 @@ export interface Look {
   gray: Uint8Array;
   /** 32 × 32 Helligkeiten */
   half: Uint8Array;
-  /** Dasselbe ohne die groben Flächen: „heller Himmel, dunkler Boden“ allein macht zwei Bilder nicht ähnlich */
+  /** Dasselbe ohne die groben Flächen: „heller Himmel, dunkler Boden“ allein macht zwei Bilder nicht ähnlich, und eine
+   *  durchgehende Linie wie der Horizont auch nicht */
   fine: Int8Array;
   /** 4 × 4 Felder RGB */
   color: Uint8Array;
@@ -370,12 +371,16 @@ export function makeLook(rgba: Uint8Array | Uint8ClampedArray, width: number, he
     const i = Math.floor(k / HALF) * 2 * SIDE + (k % HALF) * 2;
     half[k] = (gray[i] + gray[i + 1] + gray[i + SIDE] + gray[i + SIDE + 1]) >> 2;
   }
-  const fine = new Int8Array(HALF * HALF);
+  const near = new Float64Array(HALF * HALF), row = new Float64Array(HALF), col = new Float64Array(HALF);
   for (let r = 0; r < HALF; r++) for (let c = 0; c < HALF; c++) {
     let t = 0, m = 0;
     for (let y = Math.max(0, r - 2); y <= Math.min(HALF - 1, r + 2); y++) for (let x = Math.max(0, c - 2); x <= Math.min(HALF - 1, c + 2); x++) { t += half[y * HALF + x]; m++; }
-    fine[r * HALF + c] = Math.max(-127, Math.min(127, Math.round(half[r * HALF + c] - t / m)));
+    const v = half[r * HALF + c] - t / m;
+    near[r * HALF + c] = v;
+    row[r] += v / HALF;
+    col[c] += v / HALF;
   }
+  const fine = Int8Array.from(near, (v, i) => Math.max(-127, Math.min(127, Math.round(v - row[Math.floor(i / HALF)] - col[i % HALF]))));
   return { gray, half, fine, color: Uint8Array.from(sums, (s) => Math.round(s / (n / 16))), width, height, ...(duration ? { duration } : {}), hi, lo, contrast: Math.sqrt(v / n) };
 }
 
@@ -416,7 +421,7 @@ function sameScene(a: Look, b: Look): boolean {
   for (let y = -3; y <= 3; y += 2) for (let x = -3; x <= 3; x += 2) look(x, y);
   if (best < 0.7) return false;
   around(bx, by, look);
-  return best >= 0.85 && around(bx, by, (x, y) => shifted(a.fine, b.fine, x, y) >= 0.6);
+  return best >= 0.85 && around(bx, by, (x, y) => shifted(a.fine, b.fine, x, y) >= 0.65);
 }
 
 export type Closeness = 'version' | 'similar';

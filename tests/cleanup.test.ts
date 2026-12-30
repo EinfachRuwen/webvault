@@ -169,6 +169,15 @@ describe('Überbleibsel', () => {
 });
 
 /** Künstliche „Aufnahme“: weiche Farbflächen aus Wellen, in beliebiger Größe abgetastet */
+/** Heller Himmel und dunkles Meer bei weichem Seitenlicht, davor ein kleiner Kreis */
+function beach(x: number, y: number): Look {
+  const px = new Uint8Array(SIDE * SIDE * 4).fill(255);
+  for (let i = 0; i < SIDE * SIDE; i++) {
+    const c = i % SIDE, r = Math.floor(i / SIDE), light = 25 * Math.sin(c / 14 + r / 40) + 15 * Math.cos(c / 9 - r / 25);
+    px.fill(Math.hypot(c - x, r - y) < 5 ? 150 : (r < 38 ? 195 : 60) + light, i * 4, i * 4 + 3);
+  }
+  return makeLook(px, 4000, 3000);
+}
 function scene(seed: number, opt: { shift?: number; gain?: number; noise?: number; w?: number; h?: number; duration?: number } = {}): Look {
   const px = new Uint8Array(SIDE * SIDE * 4);
   let r = seed * 7919 + 1;
@@ -195,6 +204,9 @@ describe('Ähnliche Bilder', () => {
   });
   it('anderer Zuschnitt, einfarbige Flächen und Videos anderer Länge gehören nicht zusammen', () => {
     expect(compareLooks(scene(1), scene(1, { w: 3000, h: 4000 }))).toBeNull();
+    // Zwei Strandbilder: derselbe Horizont, aber ein anderes Motiv davor
+    expect(compareLooks(beach(14, 14), beach(44, 30))).toBeNull();
+    expect(compareLooks(beach(14, 14), beach(16, 16))).toBe('similar');
     const flat = makeLook(new Uint8Array(SIDE * SIDE * 4).fill(200), 100, 100);
     expect(compareLooks(flat, flat)).toBeNull();
     expect(compareLooks(scene(1, { duration: 10 }), scene(1, { duration: 25 }))).toBeNull();
