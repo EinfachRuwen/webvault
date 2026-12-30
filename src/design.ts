@@ -9,6 +9,7 @@
 // nirgends gespeichert – WebVault nutzt bewusst keinen localStorage, keine Cookies und kein IndexedDB.
 import { useCallback, useSyncExternalStore } from 'react';
 import altSpace from './space/space.css?inline';
+import cleanup from './space/cleanup.css?inline';
 import altStyles from './styles.css?inline';
 // Reihenfolge wie beim früheren Import-Graphen: Komponenten zuerst, Grundstil zuletzt.
 import neuDialogs from './neu/dialogs.css?inline';
@@ -21,8 +22,8 @@ import neuStyles from './neu/styles.css?inline';
 export type Design = 'neu' | 'alt';
 
 const CSS: Record<Design, string> = {
-  alt: altSpace + '\n' + altStyles,
-  neu: [neuDialogs, neuPreview, neuSpace, neuFinder, neuStart, neuStyles].join('\n'),
+  alt: [altSpace, cleanup, altStyles].join('\n'),
+  neu: [neuDialogs, neuPreview, neuSpace, cleanup, neuFinder, neuStart, neuStyles].join('\n'),
 };
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);

@@ -1,8 +1,7 @@
-// Speicherplatz: Ordnerbaum mit Größen, Kategorien, größte Dateien, leere Ordner und Duplikate.
-// Alles lokal: Größen kommen aus den Dateisystem-Metadaten (Klartextgröße aus der Chiffratgröße),
-// nur der Duplikat-Vergleich entschlüsselt Inhalte – und auch das nur auf Knopfdruck.
+// Speicherplatz: Ordnerbaum mit Größen, Kategorien, größte Dateien, leere Ordner.
+// Alles lokal: Größen kommen aus den Dateisystem-Metadaten (Klartextgröße aus der Chiffratgröße).
+// Duplikate, ähnliche Bilder und Überbleibsel findet cleanup.ts.
 
-import { sha256 } from '@noble/hashes/sha2';
 import type { Crumb, Vault, VaultEntry } from '../vault/vault';
 import { extensionOf, fileInfo } from '../ui/fileTypes';
 
@@ -45,9 +44,13 @@ export function categoryOf(name: string): Category {
   return 'other';
 }
 
-const keyOf = (e: VaultEntry) => e.storagePath.join('/');
+/** Eigene Ablage im Tresor (Vorschaubilder, Papierkorb, Merkdatei) – zählt zur Größe, ist aber nie ein Vorschlag zum Löschen. */
+export const META_DIR = '.webvault';
+export const isInternal = (trail: Crumb[], name?: string) => (trail[0]?.name ?? name) === META_DIR;
 
-async function eachLimit<T>(xs: T[], limit: number, fn: (x: T) => Promise<void>): Promise<void> {
+export const keyOf = (e: VaultEntry) => e.storagePath.join('/');
+
+export async function eachLimit<T>(xs: T[], limit: number, fn: (x: T) => Promise<void>): Promise<void> {
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(limit, xs.length) }, async () => { while (next < xs.length) await fn(xs[next++]); }));
 }
@@ -114,7 +117,7 @@ export function byCategory(files: FileRef[]): Map<Category, { bytes: number; cou
 
 export function largest(files: FileRef[], n = 100, category?: Category): FileRef[] {
   return files
-    .filter((f) => !category || categoryOf(f.entry.name) === category)
+    .filter((f) => !isInternal(f.trail) && (!category || categoryOf(f.entry.name) === category))
     .sort((a, b) => (b.entry.size ?? 0) - (a.entry.size ?? 0))
     .slice(0, n);
 }
@@ -122,60 +125,22 @@ export function largest(files: FileRef[], n = 100, category?: Category): FileRef
 /** Ordner ohne eine einzige Datei (auch nicht in Unterordnern) – jeweils nur der oberste. */
 export function emptyDirs(node: DirNode, out: DirNode[] = []): DirNode[] {
   for (const d of node.dirs) {
+    if (isInternal(d.trail)) continue;
     if (d.fileCount === 0) out.push(d);
     else emptyDirs(d, out);
   }
   return out;
 }
 
-/** Duplikat-Kandidaten: gleiche Klartextgröße (> 0). Größte mögliche Ersparnis zuerst. */
-export function sameSizeGroups(files: FileRef[]): FileRef[][] {
-  const m = new Map<number, FileRef[]>();
-  for (const f of files) {
-    const s = f.entry.size ?? 0;
-    if (s > 0) m.set(s, [...(m.get(s) ?? []), f]);
-  }
-  return [...m.values()].filter((g) => g.length > 1).sort((a, b) => wasted(b) - wasted(a));
-}
-
-/** Platz, den alle Kopien außer einer belegen */
-export const wasted = (g: FileRef[]) => (g[0]?.entry.size ?? 0) * (g.length - 1);
-
-/** Inhalte der Kandidaten entschlüsseln und per SHA-256 vergleichen. Liefert echte Duplikat-Gruppen. */
-export async function hashDuplicates(
-  vault: Vault,
-  candidates: FileRef[][],
-  opts: { signal?: AbortSignal; onProgress?: (bytes: number) => void } = {},
-): Promise<FileRef[][]> {
-  let done = 0;
-  const result: FileRef[][] = [];
-  for (const group of candidates) {
-    const byHash = new Map<string, FileRef[]>();
-    for (const f of group) {
-      const h = sha256.create();
-      for await (const chunk of vault.decryptFile(f.entry, opts.signal)) {
-        h.update(chunk);
-        done += chunk.length;
-        opts.onProgress?.(done);
-      }
-      const hex = Array.from(h.digest(), (b) => b.toString(16).padStart(2, '0')).join('');
-      byHash.set(hex, [...(byHash.get(hex) ?? []), f]);
-    }
-    for (const g of byHash.values()) if (g.length > 1) result.push(g);
-  }
-  return result.sort((a, b) => wasted(b) - wasted(a));
-}
-
-/** Eintrag aus dem Baum entfernen (nach erfolgreichem Löschen) und Summen aktualisieren. */
-export function removeFromTree(root: DirNode, target: VaultEntry): void {
-  const k = keyOf(target);
-  const walk = (n: DirNode): boolean => {
-    const fi = n.files.findIndex((f) => keyOf(f) === k);
-    if (fi >= 0) { n.files.splice(fi, 1); return true; }
-    const di = n.dirs.findIndex((d) => d.entry && keyOf(d.entry) === k);
-    if (di >= 0) { n.dirs.splice(di, 1); return true; }
-    return n.dirs.some(walk);
+/** Einträge aus dem Baum entfernen (nach erfolgreichem Löschen) und Summen einmal neu berechnen. */
+export function removeAll(root: DirNode, targets: VaultEntry[]): void {
+  const gone = new Set(targets.map(keyOf));
+  const walk = (n: DirNode) => {
+    n.files = n.files.filter((f) => !gone.has(keyOf(f)));
+    n.dirs = n.dirs.filter((d) => !d.entry || !gone.has(keyOf(d.entry)));
+    n.dirs.forEach(walk);
   };
   walk(root);
   recompute(root);
 }
+export const removeFromTree = (root: DirNode, target: VaultEntry) => removeAll(root, [target]);

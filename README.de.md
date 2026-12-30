@@ -31,7 +31,8 @@ Manchmal brauchst du eine Datei aus deinem [Cryptomator](https://cryptomator.org
 | ⬇️ **Herunterladen** | Einzelne Dateien entschlüsselt und gestreamt, Ordner und Mehrfachauswahl als ZIP |
 | ⬆️ **Hinzufügen** | Hochladen per Dialog oder Drag & Drop, auch ganze Ordner; alles wird vor dem Schreiben verschlüsselt |
 | 🧰 **Dateimanager** | Neuer Ordner, Umbenennen, Löschen, Verschieben und Kopieren (Drag & Drop, Menü oder ⌘X / ⌘C / ⌘V), Verschieben lässt sich rückgängig machen |
-| 📊 **Speicherplatz** | Aufklappbarer Ordnerbaum nach Größe, größte Ordner und Dateien, Dateitypen, leere Ordner und echte Duplikate (SHA-256) |
+| 📊 **Speicherplatz** | Aufklappbarer Ordnerbaum nach Größe, größte Ordner und Dateien, Dateitypen, dazu „Aufräumen“ |
+| 🧹 **Aufräumen** | Doppelte Dateien (Stichprobe, dann SHA-256) mit Vorschlag, was bleibt; ähnliche Fotos mit Bildvergleich; doppelte und leere Ordner, Systemdateien, abgebrochene Downloads, alte Bildschirmfotos. Aus jeder Gruppe bleibt immer eine Datei |
 | 📱 **Handy & Tablet** | Tresor als ZIP-Datei öffnen; sie wird nur lokal gelesen, nie hochgeladen oder entpackt |
 | 🎨 **Zwei Designs** | Ein neues Design im Stil von iOS / macOS (Dateien-App und Finder) und das klassische Design, umschaltbar mit ⌥⇧D |
 | 🔒 **Automatische Sperre** | Sperrt nach 15 Minuten ohne Aktivität |

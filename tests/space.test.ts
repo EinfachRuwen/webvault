@@ -3,7 +3,8 @@ import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { allFiles, byCategory, categoryOf, emptyDirs, hashDuplicates, largest, removeFromTree, sameSizeGroups, scanTree, wasted } from '../src/space/scan';
+import { allFiles, byCategory, categoryOf, emptyDirs, largest, removeFromTree, scanTree } from '../src/space/scan';
+import { findExact, sameSize, spare } from '../src/space/cleanup';
 import { Vault } from '../src/vault/vault';
 import { NodeStorage } from './helpers/nodeStorage';
 
@@ -36,12 +37,12 @@ describe('Speicherplatz', () => {
     expect(byCategory(files).get('video')).toEqual({ bytes: 400_000, count: 2 });
     expect(emptyDirs(root).map((d) => d.name)).toEqual(['Leer']);
 
-    const candidates = sameSizeGroups(files).filter((g) => g[0].entry.size === 200_000);
+    const candidates = sameSize(files).filter((g) => g[0].entry.size === 200_000);
     expect(candidates[0]).toHaveLength(3);
-    const dupes = await hashDuplicates(vault, candidates);
+    const dupes = (await findExact(vault, files)).groups.filter((g) => g[0].entry.size === 200_000);
     expect(dupes).toHaveLength(1);
     expect(dupes[0].map((f) => f.entry.name).sort()).toEqual(['film-kopie.mp4', 'film.mp4']);
-    expect(wasted(dupes[0])).toBe(200_000);
+    expect(spare(dupes[0])).toBe(200_000);
 
     const copy = dupes[0].find((f) => f.entry.name === 'film-kopie.mp4')!.entry;
     await vault.deleteEntry(copy);

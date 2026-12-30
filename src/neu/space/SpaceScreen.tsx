@@ -1,20 +1,24 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Crumb, Vault, VaultEntry } from '../../vault/vault';
 import { isStaged } from '../../storage/staged';
 import { errorMessage, formatBytes, formatDate } from '../format';
-import { ArchiveIcon, AudioIcon, CheckIcon, ChevronIcon, DocIcon, DownloadIcon, DuplicateIcon, EllipsisIcon, FileIcon, FolderGlyph, FolderIcon, ImageIcon, ListIcon, RefreshIcon, TrashIcon, VideoIcon } from '../icons';
+import { ArchiveIcon, AudioIcon, ChevronIcon, DocIcon, DownloadIcon, DuplicateIcon, EllipsisIcon, FileIcon, FolderGlyph, FolderIcon, ImageIcon, ListIcon, RefreshIcon, TrashIcon, VideoIcon } from '../icons';
 import { EntryVisual } from '../finder/Items';
 import { Menu, type MenuEntry } from '../finder/Menu';
 import { SegThumb } from '../BrowserScreen';
 import { ConfirmDialog } from '../Modal';
 import {
-  allFiles, byCategory, type Category, CATEGORIES, categoryOf, type DirNode, emptyDirs, type FileRef,
-  hashDuplicates, largest, removeFromTree, sameSizeGroups, scanTree, wasted,
+  byCategory, type Category, CATEGORIES, categoryOf, type DirNode, type FileRef,
+  largest, removeAll, removeFromTree, scanTree,
 } from '../../space/scan';
+import { relevantFiles, sameSize, spare } from '../../space/cleanup';
+import { CleanupView, newCleanupMemo } from '../../space/CleanupView';
+import { displayable } from '../../media/heic';
+import { fileInfo, isHeicName } from '../../ui/fileTypes';
+import { thumbable } from '../thumbs';
 import { useBackClose } from '../useBackClose';
 
-type Tab = 'tree' | 'bigdirs' | 'largest' | 'duplicates' | 'empty';
-type Dupes = { phase: 'idle' } | { phase: 'running'; done: number; total: number; ac: AbortController } | { phase: 'done'; groups: FileRef[][] } | { phase: 'error'; message: string };
+type Tab = 'tree' | 'bigdirs' | 'largest';
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.max(0.5, (part / whole) * 100) : 0);
 const pathOf = (trail: Crumb[], root: string) => [root, ...trail.map((c) => c.name)].join(' › ');
@@ -35,24 +39,25 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
   const [progress, setProgress] = useState({ files: 0, bytes: 0 });
   const [error, setError] = useState<string>();
   const [rescan, setRescan] = useState(0);
-  const [, setVersion] = useState(0);
+  const [version, setVersion] = useState(0);
   const [tab, setTab] = useState<Tab>('tree');
   /** Aufgeklappte Ordner im Baum (dirId) */
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState<Category | undefined>();
-  const [dupes, setDupes] = useState<Dupes>({ phase: 'idle' });
+  const [cleanup, setCleanup] = useState(false);
+  const memo = useRef(newCleanupMemo());
   const [confirm, setConfirm] = useState<{ entry: VaultEntry; label: string } | null>(null);
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuEntry[]; label: string } | null>(null);
-  useBackClose(() => onClose(changed));
+  // Zurück schließt erst „Aufräumen“, dann die Speicheransicht
+  useBackClose(() => { if (cleanup) { setCleanup(false); return true; } onClose(changed); });
 
   useEffect(() => {
     const ac = new AbortController();
     setRoot(null);
     setError(undefined);
     setExpanded(new Set());
-    setDupes({ phase: 'idle' });
     scanTree(vault, start, { signal: ac.signal, onProgress: (files, bytes) => setProgress({ files, bytes }) }).then(
       (r) => {
         if (ac.signal.aborted) return;
@@ -68,19 +73,16 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
     return () => ac.abort();
   }, [vault, start, rescan]);
 
-  const dupeJob = useRef<AbortController | null>(null);
-  useEffect(() => () => dupeJob.current?.abort(), []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !confirm && !menu) onClose(changed); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !confirm && !menu && !cleanup) onClose(changed); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [confirm, menu, changed, onClose]);
+  }, [confirm, menu, cleanup, changed, onClose]);
 
-  const files = useMemo(() => (root ? allFiles(root) : []), [root, root?.fileCount, root?.size]);
+  const files = useMemo(() => (root ? relevantFiles(root) : []), [root, root?.fileCount, root?.size]);
   const cats = useMemo(() => byCategory(files), [files]);
-  const candidates = useMemo(() => sameSizeGroups(files), [files]);
-  const empties = useMemo(() => (root ? emptyDirs(root) : []), [root, root?.dirCount, root?.fileCount]);
-  const candidateBytes = candidates.reduce((s, g) => s + g.reduce((t, f) => t + (f.entry.size ?? 0), 0), 0);
+  const candidates = useMemo(() => sameSize(files), [files]);
+  const maybeSpare = candidates.reduce((s, g) => s + spare(g), 0);
   const allDirs = useMemo(() => {
     const out: DirNode[] = [];
     const walk = (n: DirNode) => { for (const d of n.dirs) { out.push(d); walk(d); } };
@@ -105,17 +107,19 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root, root?.size, root?.dirCount, expanded]);
 
-  const runDupes = async () => {
-    const ac = new AbortController();
-    dupeJob.current = ac;
-    setDupes({ phase: 'running', done: 0, total: candidateBytes, ac });
-    try {
-      const groups = await hashDuplicates(vault, candidates, { signal: ac.signal, onProgress: (done) => setDupes({ phase: 'running', done, total: candidateBytes, ac }) });
-      setDupes({ phase: 'done', groups });
-    } catch (e) {
-      setDupes(ac.signal.aborted ? { phase: 'idle' } : { phase: 'error', message: errorMessage(e) });
-    }
+  // „Aufräumen“: Vorschaubilder dieses Tresors
+  const Visual = useMemo(() => function CleanupVisual({ entry }: { entry: VaultEntry }) { return <EntryVisual entry={entry} store={thumbs ?? null} variant="strip" />; }, [thumbs]);
+  const thumb = useCallback((e: VaultEntry, signal: AbortSignal) => thumbs?.get(e, signal) ?? Promise.resolve(null), [thumbs]);
+  const picture = useCallback(async (e: VaultEntry, signal: AbortSignal) => (await displayable(await vault.readFile(e, { signal, type: fileInfo(e.name).mime }), isHeicName(e.name))).blob, [vault]);
+  const afterCleanup = (gone: VaultEntry[]) => {
+    if (!root || !gone.length) return;
+    removeAll(root, gone);
+    for (const e of gone) thumbs?.forget(e);
+    setChanged(true);
+    setVersion((v) => v + 1);
   };
+  /** Nach „Rückgängig“: neu einlesen, ohne die Ansicht zu verlassen */
+  const reread = () => { scanTree(vault, start).then((r) => { setRoot(r); setVersion((v) => v + 1); }, (e) => setError(errorMessage(e))); };
 
   const doDelete = async (entry: VaultEntry) => {
     setConfirm(null);
@@ -123,10 +127,6 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
     try {
       await vault.deleteEntry(entry);
       if (root) removeFromTree(root, entry);
-      if (dupes.phase === 'done') {
-        const k = entry.storagePath.join('/');
-        setDupes({ phase: 'done', groups: dupes.groups.map((g) => g.filter((f) => f.entry.storagePath.join('/') !== k)).filter((g) => g.length > 1) });
-      }
       setChanged(true);
       setVersion((v) => v + 1);
     } catch (e) {
@@ -140,11 +140,10 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
 
   const [scrolled, setScrolled] = useState(false);
   const [dirMode, setDirMode] = useState<'tree' | 'list'>('tree');
-  const tabs: [Tab, string][] = [['tree', 'Ordner'], ['largest', 'Größte Dateien'], ['duplicates', 'Duplikate'], ['empty', 'Leere Ordner']];
-  const shortTab: Record<string, string> = { tree: 'Ordner', largest: 'Dateien', duplicates: 'Duplikate', empty: 'Leer' };
+  const tabs: [Tab, string][] = [['tree', 'Ordner'], ['largest', 'Größte Dateien']];
+  const shortTab: Record<string, string> = { tree: 'Ordner', largest: 'Größte Dateien' };
   const tabIndex = tab === 'bigdirs' ? 0 : tabs.findIndex(([id]) => id === tab);
   const catIcon: Record<Category, ReactNode> = { video: <VideoIcon />, image: <ImageIcon />, audio: <AudioIcon />, document: <DocIcon />, archive: <ArchiveIcon />, other: <FileIcon /> };
-  const biggestVideo = useMemo(() => largest(files, 1, 'video')[0], [files]);
 
   const openMenu = (ev: React.MouseEvent, f: FileRef) => {
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
@@ -188,8 +187,6 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
       </button>
     </li>
   );
-
-  const dupeCount = candidates.reduce((n, g) => n + g.length, 0);
 
   return (
     <div className="space" role="dialog" aria-modal="true" aria-label="Speicherplatz" onScroll={(e) => setScrolled((e.currentTarget as HTMLElement).scrollTop > 40)}>
@@ -236,26 +233,14 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
               </div>
             </section>
 
-            <section className="group">
-              <h2 className="group-head">Empfehlungen</h2>
-              <ul className="list sp-recs">
-                <li><button className="row" onClick={() => setTab('duplicates')}>
-                  <span className="tile-icon tile-orange"><DuplicateIcon /></span>
-                  <span className="row-main"><span className="row-title">Duplikate finden</span><span className="row-sub">{candidates.length ? `${dupeCount} gleich große Dateien – bis zu ${formatBytes(candidateBytes)}` : 'Jede Größe kommt nur einmal vor'}</span></span>
-                  <ChevronIcon className="row-chevron" />
-                </button></li>
-                {biggestVideo && <li><button className="row" onClick={() => { setCategory('video'); setTab('largest'); }}>
-                  <span className="tile-icon tile-purple"><VideoIcon /></span>
-                  <span className="row-main"><span className="row-title">Große Videos prüfen</span><span className="row-sub">{biggestVideo.entry.name} – {formatBytes(biggestVideo.entry.size)}</span></span>
-                  <ChevronIcon className="row-chevron" />
-                </button></li>}
-                <li><button className="row" onClick={() => setTab('empty')}>
-                  <span className="tile-icon tile-gray"><FolderIcon /></span>
-                  <span className="row-main"><span className="row-title">Leere Ordner</span><span className="row-sub">{empties.length ? `${empties.length} ohne Inhalt` : 'Keine gefunden'}</span></span>
-                  <ChevronIcon className="row-chevron" />
-                </button></li>
-              </ul>
-            </section>
+            <button className="sp-card sp-clean" onClick={() => setCleanup(true)}>
+              <span className="tile-icon lg tile-orange"><DuplicateIcon /></span>
+              <span className="sp-clean-main">
+                <strong>Aufräumen</strong>
+                <span>Doppelte Dateien, ähnliche Fotos, leere Ordner und Überbleibsel finden{maybeSpare > 0 ? <>. Bis zu <b>{formatBytes(maybeSpare)}</b> könnten doppelt sein.</> : '.'}</span>
+              </span>
+              <ChevronIcon className="row-chevron" />
+            </button>
 
             <section className="group">
               <h2 className="group-head">Nach Art</h2>
@@ -281,8 +266,7 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
                 <SegThumb index={tabIndex} count={tabs.length} />
                 {tabs.map(([id, label]) => {
                   const on = id === 'tree' ? tab === 'tree' || tab === 'bigdirs' : tab === id;
-                  const badge = id === 'duplicates' && dupes.phase === 'done' ? ` ${dupes.groups.length}` : id === 'empty' && empties.length ? ` ${empties.length}` : '';
-                  return <button key={id} role="tab" aria-label={label} aria-selected={on} className={on ? 'on' : ''} onClick={() => setTab(id === 'tree' ? (dirMode === 'list' ? 'bigdirs' : 'tree') : id)}>{shortTab[id]}{badge}</button>;
+                  return <button key={id} role="tab" aria-label={label} aria-selected={on} className={on ? 'on' : ''} onClick={() => setTab(id === 'tree' ? (dirMode === 'list' ? 'bigdirs' : 'tree') : id)}>{shortTab[id]}</button>;
                 })}
               </nav>
             </div>
@@ -353,67 +337,19 @@ export function SpaceScreen({ vault, start, onClose, onReveal, onDownload, thumb
                 </section>
               )}
 
-              {tab === 'duplicates' && (
-                <section className="group">
-                  {dupes.phase === 'idle' && (
-                    <div className="sp-card sp-hero">
-                      <span className="tile-icon lg tile-orange"><DuplicateIcon /></span>
-                      {candidates.length === 0 ? <><h3>Keine Duplikate</h3><p>Keine zwei Dateien haben dieselbe Größe – es kann also keine Duplikate geben.</p></> : (
-                        <>
-                          <h3>Duplikate finden</h3>
-                          <p><strong>{dupeCount} Dateien</strong> in {candidates.length} Gruppen sind jeweils gleich groß. Ob sie wirklich identisch sind, zeigt erst ein Inhaltsvergleich: Dafür werden {formatBytes(candidateBytes)} lokal entschlüsselt und per SHA-256 verglichen. Nichts verlässt dieses Gerät.</p>
-                          <button className="btn btn-primary btn-large" onClick={() => void runDupes()}>Inhalte vergleichen</button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  {dupes.phase === 'running' && (
-                    <div className="sp-card sp-hero" aria-live="polite">
-                      <h3>Vergleiche Inhalte …</h3>
-                      <div className="sp-progress"><span style={{ width: `${(dupes.done / (dupes.total || 1)) * 100}%` }} /></div>
-                      <p className="tabular">{formatBytes(dupes.done)} von {formatBytes(dupes.total)}</p>
-                      <button className="btn" onClick={() => dupes.ac.abort()}>Abbrechen</button>
-                    </div>
-                  )}
-                  {dupes.phase === 'error' && <div className="sheet-alert sp-error" role="alert"><p>{dupes.message}</p></div>}
-                  {dupes.phase === 'done' && (dupes.groups.length === 0 ? <div className="sp-card sp-hero"><span className="tile-icon lg tile-green"><CheckIcon /></span><h3>Keine Duplikate</h3><p>Gleiche Größe, aber unterschiedlicher Inhalt.</p></div> : (
-                    <>
-                      <p className="group-foot sp-dupe-sum">{dupes.groups.length} Gruppen identischer Dateien – {formatBytes(dupes.groups.reduce((s, g) => s + wasted(g), 0))} doppelt belegt. Eine Datei pro Gruppe bleibt immer stehen.</p>
-                      {dupes.groups.map((g) => (
-                        <section key={g[0].entry.storagePath.join('/')} className="sp-group">
-                          <h3 className="group-head">{g.length} × {formatBytes(g[0].entry.size)} – {formatBytes(wasted(g))} doppelt</h3>
-                          <ul className="list sp-list">{g.map((f) => fileRow(f))}</ul>
-                        </section>
-                      ))}
-                    </>
-                  ))}
-                </section>
-              )}
-
-              {tab === 'empty' && (
-                <section className="group">
-                  {empties.length === 0 ? <div className="sp-card sp-hero"><span className="tile-icon lg tile-green"><CheckIcon /></span><h3>Keine leeren Ordner</h3><p>Alles aufgeräumt.</p></div> : (
-                    <ul className="list sp-list">
-                      {empties.map((d) => (
-                        <li key={d.dirId} className="sp-row">
-                          <button className="row sp-row-btn" onClick={() => onReveal(d.trail, changed)} aria-label={`${d.name} öffnen`}>
-                            <span className="sp-thumb sp-folder"><FolderGlyph /></span>
-                            <span className="row-main sp-main"><strong className="row-title">{d.name}</strong><small className="row-sub">{pathOf(d.trail.slice(0, -1), rootName)}{d.dirCount ? ` – ${d.dirCount} leere Unterordner` : ''}</small></span>
-                          </button>
-                          {d.entry && deletable(d.entry) ? (
-                            <button className="sp-more danger" title="Löschen" aria-label={`${d.name} löschen`} disabled={busy} onClick={() => setConfirm({ entry: d.entry!, label: `den leeren Ordner „${d.name}“` })}><TrashIcon /></button>
-                          ) : <span className="sp-more-spacer" />}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              )}
             </div>
             {!canDelete && <p className="group-foot sp-foot">Löschen geht hier nur mit Schreibzugriff, etwa in Chrome, Edge oder Opera am Computer.</p>}
           </>
         )}
       </div>
+
+      {cleanup && root && (
+        <CleanupView
+          vault={vault} root={root} version={version} rootName={rootName} canDelete={canDelete} cloud={false} memo={memo.current}
+          Visual={Visual} Confirm={ConfirmDialog} thumbKind={thumbable} thumb={thumb} picture={picture} trash={null}
+          onReveal={(t) => onReveal(t, changed)} onRemoved={afterCleanup} onRestored={reread} onClose={() => setCleanup(false)}
+        />
+      )}
 
       {menu && <Menu x={menu.x} y={menu.y} align="end" label={menu.label} items={menu.items} onClose={() => setMenu(null)} />}
 
