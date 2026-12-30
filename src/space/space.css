@@ -90,3 +90,12 @@
   .sp-node-btn { grid-template-columns: 1rem 1.4rem minmax(3rem, 1fr) 3rem 4.5rem; gap: 0.4rem; }
   .sp-node-meter, .sp-node-count, .sp-tree-head .sp-node-bar-label { display: none; }
 }
+
+.sp-clean { appearance: none; display: flex; align-items: center; gap: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sp-clean:hover { border-color: var(--accent); }
+.sp-clean > span { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+.sp-clean strong { font-size: 1.1rem; }
+.sp-clean small { color: var(--muted); font-size: 0.9rem; }
+.sp-clean svg { flex: none; color: var(--accent); }
+.sp-pic { display: grid; place-items: center; color: var(--muted); }
+.sp-pic img { display: block; }

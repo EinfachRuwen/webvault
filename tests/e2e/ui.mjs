@@ -148,8 +148,10 @@ check(/\d/.test(await page.locator('.sp-big').textContent()), `Gesamtgröße ang
 await page.getByRole('tab', { name: 'Größte Dateien' }).click();
 check((await page.locator('.sp-list .sp-main strong').first().textContent()) === bigName, 'größte Datei steht oben');
 await shot('06c-space');
-await page.getByRole('tab', { name: /Duplikate/ }).click();
-await page.locator('.sp-card').waitFor();
+await page.locator('.sp-clean').click();
+await page.getByRole('dialog', { name: 'Aufräumen' }).getByRole('tab', { name: 'Doppelt' }).waitFor();
+await page.keyboard.press('Escape');
+await page.locator('.cleanup').waitFor({ state: 'detached' });
 await page.getByRole('button', { name: 'Speicherplatz schließen' }).click();
 await page.locator('.space').waitFor({ state: 'detached' });
 

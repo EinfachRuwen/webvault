@@ -31,7 +31,8 @@ Sometimes you need a file from your [Cryptomator](https://cryptomator.org) vault
 | ⬇️ **Download** | Single files decrypted and streamed, folders and multiple files as a ZIP |
 | ⬆️ **Add files** | Upload by dialog or drag and drop, whole folders too; everything is encrypted before it is written |
 | 🧰 **File manager** | New folder, rename, delete, move and copy (drag and drop, menu or ⌘X / ⌘C / ⌘V), undo for moves |
-| 📊 **Storage view** | Expandable folder tree by size, largest folders and files, types, empty folders and real duplicates (SHA-256) |
+| 📊 **Storage view** | Expandable folder tree by size, largest folders and files, types |
+| 🧹 **Clean up** | Duplicate files (sample, then SHA-256) with a suggestion of what to keep; similar photos with side-by-side slider; duplicate and empty folders, system files, aborted downloads, old screenshots. One file of every group always stays |
 | 📱 **Phones & tablets** | Open the vault as a ZIP archive; it is read locally, never uploaded or unpacked |
 | 🎨 **Two designs** | A new design in the style of iOS / macOS (Files and Finder) and the classic design, switchable with ⌥⇧D |
 | 🔒 **Auto-lock** | Locks after 15 minutes of inactivity |
