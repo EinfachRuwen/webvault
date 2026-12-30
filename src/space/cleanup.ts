@@ -297,6 +297,10 @@ export function redundantDirs(root: DirNode, exact: FileRef[][]): TwinDir[] {
 export interface Look {
   /** SIDE × SIDE Helligkeiten */
   gray: Uint8Array;
+  /** 32 × 32 Helligkeiten */
+  half: Uint8Array;
+  /** Dasselbe ohne die groben Flächen: „heller Himmel, dunkler Boden“ allein macht zwei Bilder nicht ähnlich */
+  fine: Int8Array;
   /** 4 × 4 Felder RGB */
   color: Uint8Array;
   /** Maße des Originals */
@@ -311,6 +315,7 @@ export interface Look {
   contrast: number;
 }
 export const SIDE = 64;
+const HALF = 32;
 
 const DCT = 32;
 let cosines: Float64Array | null = null;
@@ -360,7 +365,18 @@ export function makeLook(rgba: Uint8Array | Uint8ClampedArray, width: number, he
   let v = 0;
   for (let i = 0; i < n; i++) v += (gray[i] - mean) ** 2;
   const [hi, lo] = phash(gray);
-  return { gray, color: Uint8Array.from(sums, (s) => Math.round(s / (n / 16))), width, height, ...(duration ? { duration } : {}), hi, lo, contrast: Math.sqrt(v / n) };
+  const half = new Uint8Array(HALF * HALF);
+  for (let k = 0; k < half.length; k++) {
+    const i = Math.floor(k / HALF) * 2 * SIDE + (k % HALF) * 2;
+    half[k] = (gray[i] + gray[i + 1] + gray[i + SIDE] + gray[i + SIDE + 1]) >> 2;
+  }
+  const fine = new Int8Array(HALF * HALF);
+  for (let r = 0; r < HALF; r++) for (let c = 0; c < HALF; c++) {
+    let t = 0, m = 0;
+    for (let y = Math.max(0, r - 2); y <= Math.min(HALF - 1, r + 2); y++) for (let x = Math.max(0, c - 2); x <= Math.min(HALF - 1, c + 2); x++) { t += half[y * HALF + x]; m++; }
+    fine[r * HALF + c] = Math.max(-127, Math.min(127, Math.round(half[r * HALF + c] - t / m)));
+  }
+  return { gray, half, fine, color: Uint8Array.from(sums, (s) => Math.round(s / (n / 16))), width, height, ...(duration ? { duration } : {}), hi, lo, contrast: Math.sqrt(v / n) };
 }
 
 const bits = (x: number) => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
@@ -375,8 +391,36 @@ export function correlation(a: Uint8Array, b: Uint8Array): number {
   return va <= 0 || vb <= 0 ? 0 : (sab - (sa * sb) / n) / Math.sqrt(va * vb);
 }
 
+/** Wie `correlation` auf 32 × 32, das zweite Bild um dx/dy Felder verrutscht */
+function shifted(x: Uint8Array | Int8Array, y: Uint8Array | Int8Array, dx: number, dy: number): number {
+  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+  const r1 = Math.min(HALF, HALF + dy), c1 = Math.min(HALF, HALF + dx);
+  for (let r = Math.max(0, dy); r < r1; r++) for (let c = Math.max(0, dx); c < c1; c++) {
+    const p = x[r * HALF + c], q = y[(r - dy) * HALF + c - dx];
+    sa += p; sb += q; saa += p * p; sbb += q * q; sab += p * q;
+  }
+  const n = (HALF - Math.abs(dx)) * (HALF - Math.abs(dy)), va = saa - (sa * sa) / n, vb = sbb - (sb * sb) / n;
+  return va <= 0 || vb <= 0 ? 0 : (sab - (sa * sb) / n) / Math.sqrt(va * vb);
+}
+/**
+ * Fast gleiche Aufnahme, auch wenn die Hand dazwischen gewackelt hat: Um bis zu 3 von 32 Feldern verschoben müssen erst die
+ * Flächen passen (grob gesucht), dann rundherum auch die Einzelheiten. Schwellen an echten Fotos gemessen.
+ */
+function sameScene(a: Look, b: Look): boolean {
+  let best = -1, bx = 0, by = 0;
+  const around = (cx: number, cy: number, fn: (x: number, y: number) => boolean | void) => {
+    for (let y = Math.max(-3, cy - 1); y <= Math.min(3, cy + 1); y++) for (let x = Math.max(-3, cx - 1); x <= Math.min(3, cx + 1); x++) if (fn(x, y)) return true;
+    return false;
+  };
+  const look = (x: number, y: number) => { const v = shifted(a.half, b.half, x, y); if (v > best) { best = v; bx = x; by = y; } };
+  for (let y = -3; y <= 3; y += 2) for (let x = -3; x <= 3; x += 2) look(x, y);
+  if (best < 0.7) return false;
+  around(bx, by, look);
+  return best >= 0.85 && around(bx, by, (x, y) => shifted(a.fine, b.fine, x, y) >= 0.6);
+}
+
 export type Closeness = 'version' | 'similar';
-const MAX_BITS = 14;
+const MAX_BITS = 24;
 const MIN_CONTRAST = 6;
 
 /**
@@ -389,14 +433,15 @@ export function compareLooks(a: Look, b: Look): Closeness | null {
   if (a.duration && b.duration && Math.abs(a.duration - b.duration) > Math.max(0.5, 0.01 * a.duration)) return null;
   const ra = a.width / a.height, rb = b.width / b.height;
   if (Math.abs(ra / rb - 1) > 0.03) return null;
-  if (distance(a, b) > MAX_BITS) return null;
+  const apart = distance(a, b);
+  if (apart > MAX_BITS) return null;
   let color = 0;
   for (let i = 0; i < 48; i++) color += Math.abs(a.color[i] - b.color[i]);
   color /= 48;
-  if (color > 24) return null;
-  const c = correlation(a.gray, b.gray);
-  if (c >= 0.996 && color <= 5) return 'version';
-  return c >= 0.9 && !a.duration ? 'similar' : null;
+  if (color > 20) return null;
+  if (apart <= 14 && color <= 5 && correlation(a.gray, b.gray) >= 0.996) return 'version';
+  if (a.duration || Math.min(a.contrast, b.contrast) < 0.7 * Math.max(a.contrast, b.contrast)) return null;
+  return sameScene(a, b) ? 'similar' : null;
 }
 
 export interface LookedAt { ref: FileRef; look: Look }
@@ -436,7 +481,7 @@ export async function findSimilar(items: LookedAt[], opts: { prized?: (e: VaultE
       if (!taken[j] && compareLooks(a.look, order[j].look)) members.push(j);
     }
     work += order.length - i;
-    if (work > 400_000) { work = 0; await opts.pause?.(); opts.signal?.throwIfAborted(); }
+    if (work > 100_000) { work = 0; await opts.pause?.(); opts.signal?.throwIfAborted(); }
     if (!members.length) continue;
     // Wer am Ende führt, kann bei gleicher Auflösung ein anderer sein – dann zählt das Verhältnis zu ihm
     let lead = a;
@@ -551,7 +596,8 @@ export interface Stat { withMetadata(entry: VaultEntry): Promise<VaultEntry> }
 export async function stillThere(vault: Stat, f: FileRef): Promise<boolean> {
   try {
     const now = await vault.withMetadata({ ...f.entry, size: undefined, modified: undefined });
-    return now.size === f.entry.size && (f.entry.modified === undefined || now.modified === f.entry.modified);
+    // Cloud-Anbieter nennen in Listen Millisekunden, bei einer einzelnen Abfrage aber nur ganze Sekunden
+    return now.size === f.entry.size && (f.entry.modified === undefined || Math.abs((now.modified ?? 0) - f.entry.modified) < 1000);
   } catch { return false; }
 }
 

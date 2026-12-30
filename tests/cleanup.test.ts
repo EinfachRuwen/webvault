@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   checkBeforeDelete, compareLooks, findExact, findLeftovers, findSimilar, Groups, internalSizes, isScreenshot, leftoverKind, type Look, makeLook,
-  newMemo, rankExact, redundantDirs, refKey, relevantFiles, SIDE, type Source, spare, stillEmpty,
+  newMemo, rankExact, redundantDirs, refKey, relevantFiles, SIDE, type Source, spare, stillEmpty, stillThere,
 } from '../src/space/cleanup';
 import { type DirNode, type FileRef, recompute, removeAll, scanTree } from '../src/space/scan';
 import { type Crumb, Vault, type VaultEntry } from '../src/vault/vault';
@@ -188,6 +188,7 @@ describe('Ähnliche Bilder', () => {
   it('andere Größe und Kompression: dasselbe Bild; andere Motive: nichts', () => {
     expect(compareLooks(scene(1), scene(1, { noise: 8, w: 1600, h: 1200 }))).toBe('version');
     expect(compareLooks(scene(1), scene(1, { shift: 0.02 }))).not.toBeNull();
+    expect(compareLooks(scene(1), scene(1, { shift: 0.05 }))).toBe('similar');
     let wrong = 0;
     for (let a = 1; a <= 120; a++) for (let b = a + 1; b <= 120; b++) if (compareLooks(scene2(a), scene2(b))) wrong++;
     expect(wrong).toBe(0);
@@ -247,6 +248,13 @@ describe('Sicherheit', () => {
     await v.deleteEntry(f('y').entry);
     await v.uploadFile(v.rootDirId, 'y', new Blob([fill(1200, 5)]));
     expect(names((await checkBeforeDelete(v, [f('y')], groups)).ok)).toEqual([]);
+  });
+  it('Cloud: ganze Sekunden bei der Einzelabfrage gelten nicht als Änderung, spätere Zeiten schon', async () => {
+    const f: FileRef = { entry: { ...a.entry, modified: 1_700_000_000_789 }, trail: [] };
+    const cloud = (modified: number, size = 5) => ({ withMetadata: async (e: VaultEntry) => ({ ...e, size, modified }) });
+    expect(await stillThere(cloud(1_700_000_000_000), f)).toBe(true);
+    expect(await stillThere(cloud(1_700_000_004_000), f)).toBe(false);
+    expect(await stillThere(cloud(1_700_000_000_000, 6), f)).toBe(false);
   });
   it('ein inzwischen gefüllter Ordner ist nicht mehr leer', async () => {
     const v = await newVault();
